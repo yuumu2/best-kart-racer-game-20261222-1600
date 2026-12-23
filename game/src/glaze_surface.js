@@ -1,8 +1,11 @@
 export class Field{
+ constructor(onPour){this.onPour=onPour}
  cells=new Map()
  ring=[]
  index=0
  add(p){
+  this.onPour?.(p)
+  if(p.broken)return
   let key=Math.floor(p.x/10)+','+Math.floor(p.z/10)
   if(!this.cells.has(key))this.cells.set(key,new Set())
   let old=this.ring[this.index]

@@ -17,6 +17,12 @@ export function ribbons(c,g,cam,poly){
    if(spark.z>1){c.fillStyle='#fff6be';c.beginPath();c.arc(spark.x,spark.y,.075*spark.m,0,7);c.fill()}
   }
   else if(mine){band(.79,'#deffff');band(.69,'#08c5d8')}
+  if(!hot&&a.flash>g.time){
+   c.save();c.globalAlpha=Math.min(1,(a.flash-g.time)*4)
+   band(.95,'#66fff3')
+   band(.69,'#efffff')
+   c.restore()
+  }
   if(!hot&&Math.floor(a.s)%8<2)for(let offset of mine?[-1.3,.4]:[0]){
    let arrow=(x,z)=>pt(x,z+offset)
    poly(mine?'#ffffff':'#c1f7ff',[arrow(-.63,-1),arrow(0,.1),arrow(.63,-1),arrow(.63,0),arrow(0,1.4),arrow(-.63,0)])

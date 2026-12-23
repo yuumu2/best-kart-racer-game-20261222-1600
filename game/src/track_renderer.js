@@ -2,6 +2,7 @@ import {camera,polygon} from './camera_projection.js'
 import {at,apron,dist} from './track_geometry.js'
 import {drawKart,effects} from './kart_renderer.js'
 import {ribbons,signals} from './glaze_fx_renderer.js'
+import {renderDevice} from './gimmick_renderer.js'
 const palettes=[
  ['#259ac4','#ffdc96','#d47741','#ac4230','#773045','#ffb14a'],
  ['#399ac9','#ffefb2','#e9cca0','#af805d','#796481','#ffbd53'],
@@ -50,13 +51,15 @@ export function scene(c,g){
    strip(side*(w-1),side*w,'#ec5934',side*w,side*w)
    strip(side*(w-1.5),side*(w-1.35),'#e9b466')
    if(n%3===0)strip(side*5,side*5.14,'#ffffff60')
-   if(n%5===0&&s!==0&&g.state!=='cover')stand(at(t,s,side*(17+(side>0?a:0))),p=>prop(c,p,t.biome,n))
+   const nearDevice=g.device&&s>=g.device.s-8&&s<=g.device.s+g.device.length+8
+   if(n%5===0&&s!==0&&g.state!=='cover'&&!nearDevice)stand(at(t,s,side*(17+(side>0?a:0))),p=>prop(c,p,t.biome,n))
    if(g.state==='cover'&&s>=t.len-56&&n%2===0)stand(at(t,s,side*20),p=>prop(c,p,0,0,side))
   }
  }
  for(let i=0;i<24;i++)for(let j=0;j<2;j++){
   let x=i-12;poly((i+j)%2?'#fff9db':'#111329',[at(t,j,x),at(t,j,x+1),at(t,j+1,x+1),at(t,j+1,x)])
  }
+ renderDevice(c,g,cam,poly,stand)
  if(g.state==='cover'){
   let ring=Array.from({length:24},(_,i)=>{
    let s=4+i*1.5,u=(s-4)/9
@@ -94,7 +97,9 @@ export function scene(c,g){
    c.font='italic 900 18px sans-serif';c.fillStyle='#fff49a';c.textAlign='left'
    c.fillText('◀ YOU',p.x+w*.85,p.y-6);c.restore()
   }
-  effects(c,k,p,w,g.time);drawKart(c,k,p.x,p.y,w)
+  if(k.height>0)shadow(c,p)
+  c.save();c.translate(p.x,p.y-(k.height||0)*p.m);c.rotate(k.yaw||0)
+  effects(c,k,{x:0,y:0},w,g.time);drawKart(c,k,0,0,w);c.restore()
  })
  objects.sort((a,b)=>b.p.z-a.p.z).forEach(o=>o.fn(o.p))
  c.restore()

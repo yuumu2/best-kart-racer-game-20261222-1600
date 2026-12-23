@@ -5,12 +5,13 @@ import {lineup,think} from './ai_racers.js'
 import {Field} from './glaze_surface.js'
 import {drive} from './kart_physics.js'
 import {stock,pairs} from './pregrid_contracts.js'
+import {gimmicks,loadDevice,tickDevice} from './course_gimmicks.js'
 export function stage(g,name){
  if(!name||name==='cover')return
  let {t,p,karts}=g,glaze=name==='glaze',finish=name==='finish'
  let ai=karts.filter(k=>k!==p)
  let s=glaze?t.len+t.mid-42:finish?t.len*3:t.len*2+52
- g.state='race';g.time=glaze?54.32:finish?104.7:83.7;g.frozen=true
+ g.state='race';g.time=glaze?54.32:finish?104.7:86.35;g.frozen=true
  Object.assign(p,{s,lap:glaze?2:3,sector:Math.floor(s/t.len*8),v:glaze?43:62,d:glaze?19:0,tank:glaze?46:83,delta:glaze?-.62:.62})
  ai.forEach((k,i)=>Object.assign(k,{s:s-18-i*24,d:i%2?5:-4,v:42,lap:p.lap}))
  if(finish){
@@ -40,20 +41,30 @@ export function stage(g,name){
    g.field.add({...at(t,s+i,trail(i)),slope,owner:p,w:p.width,time:g.time+i/p.v})
   }
  }else{
-  p.boost=1.2;p.item=null;p.warning=85
-  Object.assign(ai[0],{s:s+42,d:8})
+  p.boost=1.2;p.item=null;p.warning=g.time+1.3
+  Object.assign(ai[0],{s:s+43,d:-5,pour:true,tier:2})
   Object.assign(ai[1],{s:s-2,d:-7.3})
   Object.assign(ai[2],{s:s-3,d:7.6})
-  g.pads.forEach((a,i)=>{if(i<5){a.s=82;a.d=(i-2)*4.6}})
-  for(let i=34;i<125;i+=2)g.field.add({...at(t,s+i,-5),owner:p,w:2.7,time:52})
-  for(let [type,z,d] of [[2,0,0],[5,10,0],[4,4,6]])g.fx.push({type,k:type===2?p:type===5?ai[0]:ai[2],target:p,s:s+z,d,age:.84,dir:-1,end:g.field.ring[0]})
+  g.pads.forEach((a,i)=>{if(i<t.count){a.s=106;a.d=(i-2.5)*4}})
+  for(let i=4;i<=41;i+=1.5)g.field.add({...at(t,s+i,-5),owner:ai[0],w:2.7,time:g.time-(43-i)/42})
+  tickDevice(g)
+  const end=g.field.ring.find(patch=>patch.flash)
+  for(let [type,z,d] of [[2,0,0],[5,10,0],[4,4,6]])g.fx.push({type,k:type===2?p:type===5?ai[0]:ai[2],target:p,s:s+z,d,age:.84,dir:-1,end})
  }
+ if(glaze)tickDevice(g)
  rank(g)
 }
 export function validate(){
  const report=[]
+ const flags=['','cure','wash','','pour','','','wash','cure','','','']
+ const complete=gimmicks.length===12&&tracks.length===12&&new Set(gimmicks.map(spec=>spec.gimmickId)).size===12
+ report.push([complete,'Registry | '+gimmicks.length+' signature gimmicks'])
  function cross(a,b,p){return (b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x)}
  for(let t of tracks.map(build)){
+  const spec=gimmicks[t.i],interaction=flags[t.i]||null
+  const valid=spec?.trackId===t.i&&gimmicks.filter(entry=>entry.trackId===t.i).length===1&&
+   spec.glaze===interaction&&spec.interactsWithGlaze===!!interaction&&spec.start(t)>0&&spec.start(t)+spec.length<t.len
+  report.push([valid,t.name+' | '+spec?.name+' | glaze '+(interaction||'none')])
   let clear=true,r=Infinity,straight=0,cut=0,main=0,last,probe={s:0,sector:0,lap:1}
   for(let a of t.pts){
    let b=at(t,a.s+8)
@@ -80,9 +91,10 @@ export function validate(){
   })
   report.push([clear&&r>t.width*1.3&&straight>=90&&cut<main&&savings.every(v=>v>0)&&probe.sector===8&&probe.lap===2,t.name+' | clear '+clear+' | radius '+r.toFixed(1)+' | straight '+straight+' m | saves '+savings.map(v=>v.toFixed(1)).join(' / ')+' m | sectors '+probe.sector])
  }
- let t=build(tracks[0]),karts=lineup(0,stock,false),g={t,karts,time:0,field:new Field()}
+ let t=build(tracks[0]),karts=lineup(0,stock,false),g={t,karts,time:0,field:new Field(),device:loadDevice(t)}
  for(let i=0;i<18000&&karts.some(k=>!k.done);i++){
   g.time+=1/60
+  tickDevice(g)
   for(let k of karts)if(!k.done){
    drive(g,k,think(g,k),1/60)
    if(k.lap===4)k.done=g.time

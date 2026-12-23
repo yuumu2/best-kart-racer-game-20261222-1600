@@ -8,6 +8,7 @@ import {cover,debrief} from './cover_and_debrief.js'
 import {sound} from './synth_audio.js'
 import {stage,validate} from './shots.js'
 import {setup as prepare} from './race_setup.js'
+import {tickDevice} from './course_gimmicks.js'
 let canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),keys={},query=new URLSearchParams(location.search)
 let g={purse:100,race:0,scores:{},mode:0,id:0,choice:0},idx=0
 function setup(state='cover'){
@@ -17,6 +18,7 @@ function tick(){
  if(g.state!=='race'||g.frozen)return
  let dt=1/60
  g.time+=dt
+ tickDevice(g)
  for(let k of g.karts)if(!k.done&&!k.out){
   let player=k===g.p
   let u=player?{turn:+!!(keys.d||keys.arrowright)-!!(keys.a||keys.arrowleft),gas:keys.s||keys.arrowdown?-1:+!!(keys.w||keys.arrowup),drift:keys.shift||keys[' '],use:keys.e||keys.f}:think(g,k)
@@ -85,7 +87,7 @@ if(query.has('validate')){
  let s=validate();console.log(s);let pre=document.createElement('pre');pre.textContent=s;canvas.replaceWith(pre)
 }else{
  let shot=query.get('shot')
- idx=({glaze:3,battle:6,finish:11})[shot]||0
+ idx=({glaze:3,battle:1,finish:11})[shot]||0
  if(shot==='finish')g.race=2
  setup();stage(g,shot);requestAnimationFrame(frame)
 }

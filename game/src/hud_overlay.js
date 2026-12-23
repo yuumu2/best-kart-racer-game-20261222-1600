@@ -23,6 +23,10 @@ function map(c,g){
  for(let p of t.pts)dot(at(t,p.s,apron(t,p.s)/2),m*(15+apron(t,p.s)/2),'#ac7133')
  for(let p of t.pts)dot(p,m*t.width,'#c6c8ce')
  for(let p of g.field.ring)if(!p.broken)dot(p,2,g.time-p.time<2.5?'#ff9b00':'#00dfef')
+ if(g.device){
+  const marker=at(t,g.device.s+g.device.length/2,(g.device.left+g.device.right)/2)
+  dot(marker,6,ink);dot(marker,4,g.device.warning?'#ff7042':gold)
+ }
  for(let k of [...g.karts,g.p])if(!k.out){
   let p=at(t,k.s,k.d),r=k===g.p?6:4
   dot(p,r+2,k===g.p?'white':ink);dot(p,r,k.color)
@@ -40,7 +44,17 @@ export function hud(c,g){
  text(c,'LAP   '+Math.min(3,k.lap)+' / 3',141,52,24)
  text(c,clock(g.time),141,84,27,gold)
  text(c,'Δ  '+(k.delta>0?'+':'')+(k.delta||0).toFixed(2)+' s',141,111,17,k.delta>0?'#ff9874':'#54ecda')
- if(g.muted)text(c,'MUTED',31,150,16,cream)
+ if(g.muted)text(c,'MUTED',31,213,16,cream)
+ const device=g.device
+ if(device){
+  panel(c,20,133,289,56)
+  text(c,device.name,35,155,17,gold)
+  text(c,device.state,35,178,16,device.warning?'#ff955d':'#78f4ea')
+  if(device.period){
+   const lit=Math.ceil(5*device.phase/device.period)
+   for(let pip=0;pip<5;pip++)panel(c,215+pip*15,167,10,10,pip<lit?gold:'#3b4551',3)
+  }
+ }
  panel(c,492,20,296,52)
  let siphon=g.fx.some(f=>f.k===k&&f.type===2&&f.end)
  text(c,siphon?'SIPHON ACTIVE':k.item==null?(k.boost?'KILN BOOST':'◇   ITEM SLOT'):items[k.item].toUpperCase()+'   [E]',640,54,21,gold,'center',true)
