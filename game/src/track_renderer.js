@@ -43,6 +43,8 @@ export function scene(c,g){
   let w=t.width
   strip(-w-4,w+4+a,'#97602e',-w-4,w+4+b)
   strip(-w,w,n%2?'#35394a':'#383d50')
+  if(n%4===0)strip(-w*.55,w*.55,'#ffffff0e')
+  if(n%7===0)strip(-((n*13)%11)+5,-((n*13)%11)+5.16,'#ffd9a028')
   for(let side of [-1,1]){
    strip(side*(w-1),side*w,'#fff2cb')
    strip(side*(w-1),side*w,'#ec5934',side*w,side*w)

@@ -7,6 +7,7 @@ export function text(c,s,x,y,size=18,color=cream,align='left',italic=false){
 }
 export function panel(c,x,y,w,h,col='#101624ef',r=12){
  c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()
+ c.strokeStyle='#ffcb4559';c.lineWidth=1.5;c.beginPath();c.roundRect(x+.75,y+.75,w-1.5,h-1.5,Math.max(0,r-1));c.stroke()
 }
 export function strip(c,small=false){
  let h=small?22:44

@@ -4,7 +4,7 @@ export function drawKart(c,k,x,y,w){
  function box(x,y,w,h,r,col){c.fillStyle=col;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
  function oval(x,y,w,h,col){c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fill()}
  function shape(col,...p){c.fillStyle=col;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.fill()}
- oval(0,0,54,9,'#11132988')
+ oval(0,1,60,12,'#07081acc');oval(0,0,46,8,'#05060fb0')
  if(k.shield>0)oval(0,-32,60,55,'#67ffff77')
  c.rotate(k.spin?Math.PI*2*(1-k.spin/.65):k.turn*.09+(k.lock||0)*.15)
  for(let s of [-1,1]){
