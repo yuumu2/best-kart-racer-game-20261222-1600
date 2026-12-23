@@ -1,79 +1,93 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
+import {at,apron,build,dist,advance} from './track_geometry.js'
+import {tracks} from './track_catalog.js'
+import {rank,progress} from './cup_progression.js'
+import {lineup,think} from './ai_racers.js'
+import {Field} from './glaze_surface.js'
+import {drive} from './kart_physics.js'
+import {stock,pairs} from './pregrid_contracts.js'
+export function stage(g,name){
+ if(!name||name==='cover')return
+ let {t,p,karts}=g,glaze=name==='glaze',finish=name==='finish'
+ let ai=karts.filter(k=>k!==p)
+ let s=glaze?t.len+t.mid-42:finish?t.len*3:t.len*2+52
+ g.state='race';g.time=glaze?54.32:finish?104.7:83.7;g.frozen=true
+ Object.assign(p,{s,lap:glaze?2:3,sector:Math.floor(s/t.len*8),v:glaze?43:62,d:glaze?19:0,tank:glaze?46:83,delta:glaze?-.62:.62})
+ ai.forEach((k,i)=>Object.assign(k,{s:s-18-i*24,d:i%2?5:-4,v:42,lap:p.lap}))
+ if(finish){
+  g.contract=pairs[0][0]
+  ai.forEach((k,i)=>{
+   let gap=[.31,.94,1.16,2.58,3.08,4.77,5.06,7.24,7.82,10.19,13.53][i]
+   k.s=s-gap*42
+  })
+  g.scores[p.id]=27
+  Object.assign(p,{lap:4,done:g.time,surf:987,travel:4100,cut:1,paved:431,spins:4})
+  g.purse-=g.contract[1];progress(g);return
+ }
+ ai[0].s=s+62
+ if(glaze){
+  g.pads=[]
+  Object.assign(p,{turn:1,pour:true,tier:3,charge:2})
+  Object.assign(ai[0],{s:s+41,d:7})
+  Object.assign(ai[2],{s:s+23,d:13})
+  Object.assign(ai[1],{s:s-1.35,d:p.d-4.45,spin:.64,safe:1.19})
+  for(let i=-18;i<115;i+=1.5){
+   g.field.add({...at(t,s+i,apron(t,s+i)*.94),slope:(apron(t,s+i+1)-apron(t,s+i-1))*.47,owner:p,w:3,time:12})
   }
-  return Infinity;
+  // End the wet strip exactly at the axle. The pursuer clips its left edge.
+  const trail=i=>p.d+13*Math.tanh(i/17)
+  for(let i=0;i>=-76;i-=.75){
+   const slope=(trail(i)-trail(i-2.5))/2.5
+   g.field.add({...at(t,s+i,trail(i)),slope,owner:p,w:p.width,time:g.time+i/p.v})
+  }
+ }else{
+  p.boost=1.2;p.item=null;p.warning=85
+  Object.assign(ai[0],{s:s+42,d:8})
+  Object.assign(ai[1],{s:s-2,d:-7.3})
+  Object.assign(ai[2],{s:s-3,d:7.6})
+  g.pads.forEach((a,i)=>{if(i<5){a.s=82;a.d=(i-2)*4.6}})
+  for(let i=34;i<125;i+=2)g.field.add({...at(t,s+i,-5),owner:p,w:2.7,time:52})
+  for(let [type,z,d] of [[2,0,0],[5,10,0],[4,4,6]])g.fx.push({type,k:type===2?p:type===5?ai[0]:ai[2],target:p,s:s+z,d,age:.84,dir:-1,end:g.field.ring[0]})
+ }
+ rank(g)
 }
-
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
+export function validate(){
+ const report=[]
+ function cross(a,b,p){return (b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x)}
+ for(let t of tracks.map(build)){
+  let clear=true,r=Infinity,straight=0,cut=0,main=0,last,probe={s:0,sector:0,lap:1}
+  for(let a of t.pts){
+   let b=at(t,a.s+8)
+   for(let c of t.pts)if(c.s>a.s+8&&c.s-a.s<t.len-8){
+    let d=at(t,c.s+8)
+    if(cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c,d,b)<0)clear=false
+   }
+   r=Math.min(r,1/Math.abs(at(t,a.s).curve))
+   if(a.s===straight&&Math.abs(b.z-t.b)<.01)straight+=8
   }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
+  for(let s=0;s<=t.len;s+=2){
+   let p=at(t,s,apron(t,s)*.91)
+   if(last){cut+=dist(last,p);main+=dist(at(t,s-2),at(t,s))}
+   if(s)advance(t,probe,2)
+   last=p
   }
-  return best;
-}
-
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
+  const savings=t.mids.map(mid=>{
+   let saved=0
+   for(let s=mid-104;s<mid+104;s+=2){
+    let line=u=>at(t,u,apron(t,u)*.91)
+    saved+=dist(at(t,s),at(t,s+2))-dist(line(s),line(s+2))
+   }
+   return saved
+  })
+  report.push([clear&&r>t.width*1.3&&straight>=90&&cut<main&&savings.every(v=>v>0)&&probe.sector===8&&probe.lap===2,t.name+' | clear '+clear+' | radius '+r.toFixed(1)+' | straight '+straight+' m | saves '+savings.map(v=>v.toFixed(1)).join(' / ')+' m | sectors '+probe.sector])
+ }
+ let t=build(tracks[0]),karts=lineup(0,stock,false),g={t,karts,time:0,field:new Field()}
+ for(let i=0;i<18000&&karts.some(k=>!k.done);i++){
+  g.time+=1/60
+  for(let k of karts)if(!k.done){
+   drive(g,k,think(g,k),1/60)
+   if(k.lap===4)k.done=g.time
   }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
+ }
+ report.push([karts.every(k=>k.done),'3 laps | '+karts.filter(k=>k.done).length+' AI finished in '+g.time.toFixed(2)+' s'])
+ return report.map(([ok,s])=>(ok?'PASS ':'FAIL ')+s).join('\n')
 }
