@@ -25,6 +25,7 @@ export function renderDevice(ctx,g,cam,poly,stand){
  const point=(along,lane)=>at(g.t,s+along,lane)
  if(dist(cam.a,point(length/2,center))>220)return
  const lamp=warning?(Math.sin(g.time*16)>0?'#ffb127':'#fff3a6'):active?'#ff643b':'#65ffe1'
+ const pulse=.5+.5*Math.sin(g.time*12)
  function band(start,end,color,low=left,high=right){
   poly(color,[point(start,low),point(start,high),point(end,high),point(end,low)])
  }
@@ -49,6 +50,11 @@ export function renderDevice(ctx,g,cam,poly,stand){
   }
  }else if(['vent','bridge','lift'].includes(kind)){
   for(let row=1;row<length-1;row+=2)band(row,row+1.4,'#687285')
+  if(kind==='vent'&&warning){
+   ctx.save();ctx.globalAlpha=.22+.58*pulse
+   for(let row=2.4;row<length-1;row+=2)band(row,row+.45,'#ffb234')
+   ctx.restore()
+  }
  }
  function mount(along,lane,draw){
   stand(point(along,lane),projection=>{
@@ -62,7 +68,16 @@ export function renderDevice(ctx,g,cam,poly,stand){
  })
  if(kind==='vent'){
   for(let lane of [left+2,-5,2,right-2])mount(8,lane,()=>{
+   if(warning||active){
+    ctx.save();ctx.translate(0,-.4);ctx.scale(1,.46)
+    const glow=ctx.createRadialGradient(0,0,0,0,0,3.2)
+    glow.addColorStop(0,warning?'#ffdf6d':'#caffff')
+    glow.addColorStop(1,warning?'#ff660000':'#45eaff00')
+    ctx.globalAlpha=warning?.38+.6*pulse:.64
+    disc(ctx,0,0,3.2,glow);ctx.restore()
+   }
    box(ctx,-1.4,-.4,2.8,.5,iron);box(ctx,-1.2,-.5,2.4,.25,brass)
+   if(warning)box(ctx,-1.1,-.56,2.2,.22,pulse>.5?'#ffffc2':'#ff8827')
    if(!active)return
    for(let puff=0;puff<9;puff++){
     let rise=(g.time*1.7+puff/9+lane+20)%1

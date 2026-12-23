@@ -14,7 +14,15 @@ export function ribbons(c,g,cam,poly){
    let wave=Math.sin(g.time*7+a.s)*.26
    poly('#ffe35f',[pt(-.57,-1.6),pt(wave,-1.1),pt(.56,-1.45),pt(.25,-.84),pt(-.38,-.83)])
    let spark=cam.point(pt(wave*3,-1),.35+.24*Math.cos(a.s+g.time*10))
-   if(spark.z>1){c.fillStyle='#fff6be';c.beginPath();c.arc(spark.x,spark.y,.075*spark.m,0,7);c.fill()}
+   if(spark.z>1){
+    c.fillStyle='#fff6be';c.beginPath();c.arc(spark.x,spark.y,.09*spark.m,0,7);c.fill()
+    if(spark.z<55){
+     const foam=cam.point(pt(wave>0?-.62:.62,-1.7),.06)
+     if(foam.z>1){
+      c.beginPath();c.ellipse(foam.x,foam.y,.13*foam.m,.05*foam.m,wave,0,7);c.fill()
+     }
+    }
+   }
   }
   else if(mine){band(.79,'#deffff');band(.69,'#08c5d8')}
   if(!hot&&a.flash>g.time){
@@ -22,6 +30,12 @@ export function ribbons(c,g,cam,poly){
    band(.95,'#66fff3')
    band(.69,'#efffff')
    c.restore()
+  }
+  if(!hot&&(mine||a.flash>g.time)){
+   for(const side of [-1,1]){
+    const edge=side*.69,inner=side*.645
+    poly('#ffffff',[pt(edge,-2.5),pt(inner,-2.5),pt(inner,0),pt(edge,0)])
+   }
   }
   if(!hot&&Math.floor(a.s)%8<2)for(let offset of mine?[-1.3,.4]:[0]){
    let arrow=(x,z)=>pt(x,z+offset)

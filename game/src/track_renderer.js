@@ -29,6 +29,18 @@ function sky(c,g,Y){
  c.fillStyle=sand;c.fillRect(0,horizon,1280,720)
  for(let i=0;i<100;i++){c.fillStyle='#fff4c532';c.fillRect(i*347%1280,horizon+i*i%540,8+i%45,2+i%4)}
 }
+function boostTrails(ctx,width,time){
+ ctx.save();ctx.scale(width,width)
+ for(const side of [-1,1])for(let index=0;index<3;index++){
+  const lateral=side*(.34+index*.11)
+  const start=(time*2+index*.37)%1*.08
+  const end=start+.19+.06*(index%2)
+  ctx.fillStyle=index===1?'#fff6bbcf':'#ffa636a8'
+  ctx.beginPath();ctx.moveTo(lateral-.009,start);ctx.lineTo(lateral+.009,start)
+  ctx.lineTo(lateral*1.27,end);ctx.closePath();ctx.fill()
+ }
+ ctx.restore()
+}
 export function scene(c,g){
  let cam=camera(g),t=g.t,poly=polygon(c,cam),objects=[]
  c.save()
@@ -99,6 +111,7 @@ export function scene(c,g){
   }
   if(k.height>0)shadow(c,p)
   c.save();c.translate(p.x,p.y-(k.height||0)*p.m);c.rotate(k.yaw||0)
+  if(g.state==='race'&&k===g.p&&k.boost)boostTrails(c,w,g.time)
   effects(c,k,{x:0,y:0},w,g.time);drawKart(c,k,0,0,w);c.restore()
  })
  objects.sort((a,b)=>b.p.z-a.p.z).forEach(o=>o.fn(o.p))
